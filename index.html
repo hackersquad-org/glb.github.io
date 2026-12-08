@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fafaf9">
+  <title>Anything to 3D</title>
+  <meta name="description" content="Turn a video or a picture into 3D: drop a clip and look around the place it was filmed in, or a picture and get the object in it as a 3D model. View, edit and download the result.">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="alternate icon" type="image/x-icon" href="logo.ico">
+  <link rel="stylesheet" href="styles.css?v=13">
+  <!-- three.js is vendored in vendor/three and loaded only when a scene is shown -->
+  <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+  <script>
+    // theme before first paint
+    try { var t = localStorage.getItem('anything-to-3d-theme') || localStorage.getItem('video-to-3d-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+</head>
+<body>
+<a class="skip" href="#drop">Skip to the upload box</a>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="./" aria-label="Anything to 3D, home">
+      <img src="logo.png" alt="" width="28" height="28">
+      <span>anything-to-3d</span>
+    </a>
+    <div class="top-actions">
+      <span class="conn" id="conn" title="Server status"><i class="dot"></i><span id="conn-text">checking</span></span>
+      <button class="icon-btn" id="btn-theme" type="button" aria-label="Switch colour theme" title="Light / dark">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9c0-.5 0-.9-.1-1.4A7 7 0 0 1 12 3z" fill="currentColor"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-settings" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        <span class="icon-btn-label">Settings</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <h1>Anything in, 3D out.</h1>
+    <p>Drop a video and look around the place it was filmed in, or a picture and get the object in it as a 3D model: which of the two depends on the model your server runs. Your files go to your own server and nowhere else.</p>
+  </div>
+
+  <div class="notice" id="offline" hidden>
+    <span id="offline-text"></span>
+    <button class="link-btn" type="button" data-open-settings>Open Settings</button>
+    <button class="link-btn" type="button" id="btn-retry">Retry</button>
+  </div>
+
+  <div class="play" id="play">
+    <div class="play-main">
+      <label class="drop" id="drop">
+        <input id="file-input" type="file" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv,.avi,.wmv,image/png,image/jpeg,image/webp,image/bmp,.png,.jpg,.jpeg,.webp,.bmp,.glb,.ply,.obj" multiple>
+        <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+        <strong id="drop-title">Drop a video or a picture here</strong>
+        <span id="drop-text">or click to choose. A video becomes a 3D scene, a picture a scene or a 3D object, and the work starts right away. Several pictures dropped together go in as one request.</span>
+      </label>
+
+      <div class="row actions">
+        <button class="btn btn-small" id="btn-stop" type="button" hidden>Stop</button>
+        <span class="status" id="status" role="status" aria-live="polite"></span>
+      </div>
+
+      <ol class="queue" id="queue" aria-label="What was dropped, and the 3D made of it"></ol>
+
+      <ul class="tips">
+        <li><strong>Video to 3D:</strong> film one place while moving through it or around it. A short clip is plenty; several pictures of the place, dropped together, work as well. The video plays beside its scene: play or scrub it, and the 3D view goes where the camera was at that moment.</li>
+        <li><strong>Image to 3D:</strong> one object, all of it in view, on a calm background. With a model that takes several views, drop the pictures of it together.</li>
+        <li>The result can be changed after it arrives: press <strong>Edit</strong> under the viewer to cut it, move its parts, give its surfaces a material, draw a camera route or turn points into a mesh, and <strong>Trim</strong> to make it a far smaller file, with the original and the trimmed version side by side. A <code>.glb</code>, <code>.ply</code> or <code>.obj</code> dropped here opens too, and two or more <code>.glb</code> files dropped together are merged into one scene, to edit and save as one new <code>.glb</code>.</li>
+      </ul>
+    </div>
+
+    <div class="play-out" id="play-out" aria-label="3D viewer">
+      <div class="stages" id="stages">
+      <!-- the video that was dropped, to play beside the scene made of it -->
+      <div class="source" id="source" hidden>
+        <video id="source-video" controls playsinline preload="metadata" aria-label="The video that was dropped"></video>
+        <div class="source-tag" id="source-tag">source video</div>
+        <button class="stage-btn source-close" type="button" id="btn-source-close" aria-label="Fold the video away" title="Fold the video away: the scene takes the room. The video button on the scene brings it back">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div class="stage" id="stage">
+        <div class="stage-msg" id="stage-empty">
+          <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c3-7 6 2 9-4s5-7 9-6"/><circle cx="3" cy="17" r="1.4"/><circle cx="21" cy="7" r="1.4"/><path d="M6 6h.01M10 4h.01M15 5h.01M8 9h.01M17 12h.01M19 16h.01M13 18h.01M9 20h.01M16 20h.01" stroke-width="1.8"/></svg>
+          <p>Your 3D result appears here.</p>
+        </div>
+        <div class="stage-busy" id="stage-busy" hidden>
+          <!-- chase.js fills this: a game of tag in a maze to play while waiting; whoever catches the monster in the mask takes the mask -->
+          <div class="chase" id="chase" role="group" aria-label="A little game to play while waiting: arrow keys move the green monster through the maze, space makes it hop while it wears the mask. Get the mask to the exit; whoever catches the masked monster takes the mask. M turns the sound on or off"></div>
+          <div class="busy-card">
+            <p class="busy-line"><b id="busy-time">0:00</b><span id="busy-text">Working…</span></p>
+            <div class="bar" id="busy-bar"><i></i></div>
+            <p class="muted" id="busy-hint"></p>
+          </div>
+        </div>
+        <div class="stage-tag" id="stage-tag" hidden>following the camera · drag to stop</div>
+        <div class="stage-tag" id="stage-lost" role="status" hidden>3D view interrupted · waiting for the graphics card</div>
+        <div class="pane-tag" id="before-tag" hidden>before</div>
+        <div class="stage-tools">
+          <button class="stage-btn" type="button" id="btn-source" aria-pressed="true" aria-controls="source" aria-label="Show the source video" title="Source video: shown beside the scene, or folded away" hidden>
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10.5l6-3.5v10l-6-3.5"/></svg>
+          </button>
+          <button class="stage-btn" type="button" id="btn-expand" aria-pressed="false" aria-label="Expand the viewer" title="Expand">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg>
+          </button>
+          <button class="stage-btn" type="button" id="btn-full" aria-pressed="false" aria-label="Full screen" title="Full screen">
+            <svg class="ico-enter" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            <svg class="ico-exit" viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+          </button>
+        </div>
+      </div>
+      <!-- the Trim tab's second pane: the trimmed version, seen from where the scene beside it is seen from -->
+      <div class="stage stage-after" id="stage-after" aria-label="The trimmed version" hidden>
+        <div class="stage-msg" id="after-empty">
+          <svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>
+          <p id="after-empty-text">The trimmed version appears here, beside the original.</p>
+        </div>
+        <div class="pane-tag" id="after-tag">after</div>
+      </div>
+      </div>
+
+      <div id="out" hidden>
+        <div class="viewbar">
+          <button class="tog" type="button" id="tog-rotate" aria-pressed="true">Rotate</button>
+          <button class="tog" type="button" id="tog-route" aria-pressed="true" title="The way the camera went: a line from the first frame (red) to the last (violet), with each frame's camera on it">Motion route</button>
+          <button class="tog" type="button" id="tog-fly" aria-pressed="false" title="Fly along the motion route, seeing what the camera saw">Play route</button>
+          <button class="tog" type="button" id="tog-video" aria-pressed="true" title="The video that was dropped, beside the scene. Playing it flies the view along the motion route, frame for frame, and Play route plays it" hidden>Source video</button>
+          <button class="tog" type="button" id="tog-clay" aria-pressed="false" title="The shape alone, without its colours">Shape only</button>
+          <button class="tog" type="button" id="tog-wire" aria-pressed="false" title="The triangles the mesh is made of" hidden>Wireframe</button>
+          <button class="tog" type="button" id="btn-reset-view">Reset view</button>
+          <button class="tog" type="button" id="tog-row" aria-pressed="true" title="The merged files beside one another, each at the same size. Off: every file where its own coordinates put it, for the pieces of one scene. Edits belong to the arrangement they were made in: Reset them to change it." hidden>Side by side</button>
+          <button class="tog" type="button" id="tog-edit" aria-pressed="false" aria-controls="editor">Edit</button>
+          <button class="tog" type="button" id="tog-trim" aria-pressed="false" aria-controls="trimmer" title="Make it small enough for a browser or a phone: far fewer triangles or points, the same shape and colours. Shows the before and the after side by side">Trim</button>
+          <label class="ed-opt view-opt" title="How large the points are drawn">points <input type="range" id="view-size" min="-10" max="10" value="0" aria-label="Point size"></label>
+          <span class="spacer"></span>
+          <a class="btn btn-small btn-primary" id="download" download="result.glb">Download</a>
+        </div>
+        <div class="editor" id="editor" aria-label="Editor" hidden>
+          <div class="ed-row">
+            <span class="ed-label">Select</span>
+            <div class="ed-tools">
+              <button class="tog" type="button" data-tool="orbit" aria-pressed="true" title="Drag turns the scene">Turn</button>
+              <button class="tog" type="button" data-tool="brush" aria-pressed="false" title="Paint over the part to select">Brush</button>
+              <button class="tog" type="button" data-tool="box" aria-pressed="false" title="Drag a rectangle around the part to select">Box</button>
+              <button class="tog" type="button" data-tool="wand" aria-pressed="false" title="Click a colour: selects the connected area of that colour">Wand</button>
+              <button class="tog" type="button" data-tool="object" aria-pressed="false" title="Click an object: selects all of it, as far as its points hang together. Then drag to move it, Shift-drag to turn it, Shift and the wheel to resize it">Object</button>
+              <label class="ed-opt" id="ed-brush-opt" hidden>size <input type="range" id="ed-brush" min="4" max="90" value="24"></label>
+              <label class="ed-opt" id="ed-box-opt" hidden><input type="checkbox" id="ed-visible" checked> front side only</label>
+              <label class="ed-opt" id="ed-wand-opt" hidden>tolerance <input type="range" id="ed-tolerance" min="2" max="100" value="20"></label>
+              <span class="ed-break"></span>
+              <button class="tog" type="button" id="ed-all">All</button>
+              <button class="tog" type="button" id="ed-invert">Invert</button>
+              <button class="tog" type="button" id="ed-grow" title="Widen the selection to the points next to it">Grow</button>
+              <button class="tog" type="button" id="ed-none">Clear</button>
+            </div>
+          </div>
+          <div class="ed-row">
+            <span class="ed-label">Region</span>
+            <div class="ed-tools">
+              <button class="tog" type="button" data-tool="move" aria-pressed="false" title="Drag the selected part to another place">Move selection</button>
+              <button class="tog" type="button" data-tool="turn" aria-pressed="false" title="Drag to turn the selected part about its middle">Turn selection</button>
+              <label class="ed-opt" id="ed-move-opt" title="Make the selected part smaller or larger. Shift and the mouse wheel over the scene do the same">size <input type="range" id="ed-size" min="-100" max="100" value="0" disabled aria-label="Size of the selected part"></label>
+              <span class="ed-break"></span>
+              <button class="tog" type="button" id="ed-crop" title="Keep the selected part, remove the rest">Crop to selection</button>
+              <button class="tog" type="button" id="ed-delete" title="Remove the selected part">Delete selection</button>
+              <span class="ed-break"></span>
+              <input type="color" id="ed-color" value="#e2573d" aria-label="Colour">
+              <button class="tog" type="button" id="ed-paint">Apply colour</button>
+              <span class="ed-break"></span>
+              <button class="tog" type="button" id="ed-lighten" title="Make the colours lighter">Lighten</button>
+              <button class="tog" type="button" id="ed-darken" title="Make the colours darker">Darken</button>
+            </div>
+          </div>
+          <div class="ed-row">
+            <span class="ed-label">Clean up</span>
+            <div class="ed-tools">
+              <button class="tog" type="button" id="ed-stray" title="Remove the points that float alone, away from any surface">Remove stray points</button>
+              <label class="ed-opt">
+                <select id="ed-stray-n" aria-label="Which groups of points count as stray">
+                  <option value="0.0003">the smallest</option>
+                  <option value="0.002" selected>small ones</option>
+                  <option value="0.01">larger ones</option>
+                </select>
+              </label>
+              <span class="ed-break"></span>
+              <button class="tog" type="button" id="ed-thin" title="Keep every other point: half the file, the same scene. Press again for less">Thin out</button>
+            </div>
+          </div>
+          <div class="ed-row">
+            <span class="ed-label">Surface</span>
+            <div class="ed-tools">
+              <label class="ed-opt">made of
+                <select id="ed-material" aria-label="What the surface is made of">
+                  <option value="2">plastic</option>
+                  <option value="5">metal</option>
+                  <option value="6">mirror</option>
+                  <option value="7">glass</option>
+                  <option value="4">ceramic</option>
+                  <option value="3">rubber</option>
+                  <option value="1">matte</option>
+                </select>
+              </label>
+              <button class="tog" type="button" id="ed-surface" title="Light the selection (or all of it) as a surface of this material">Apply material</button>
+              <button class="tog" type="button" id="ed-surface-off" title="Back to its own colours, with no light on them">Original</button>
+            </div>
+          </div>
+          <div class="ed-row">
+            <span class="ed-label">Route</span>
+            <div class="ed-tools">
+              <button class="tog" type="button" id="ed-route-new" title="Clear the route and place its cameras yourself, one view after the other">New route</button>
+              <button class="tog" type="button" id="ed-route-circle" title="A new route: a full circle about what the view looks at, at the distance the view is seen from">Circle</button>
+              <span class="ed-break"></span>
+              <button class="tog" type="button" id="ed-route-smooth" title="Even out the shake of the route">Smooth</button>
+              <button class="tog" type="button" id="ed-route-reverse" title="Run the route from its end to its start">Reverse</button>
+              <button class="tog" type="button" id="ed-route-remove" title="Take the motion route out of the scene">Remove route</button>
+            </div>
+          </div>
+          <div class="ed-row">
+            <span class="ed-label">Camera</span>
+            <div class="ed-tools">
+              <button class="tog" type="button" data-tool="camera" aria-pressed="false" title="Click a camera of the route to pick it, drag it to move it">Pick / move</button>
+              <button class="tog tog-step" type="button" id="ed-cam-prev" aria-label="The camera before" title="The camera before">◀</button>
+              <span class="ed-cam" id="ed-cam-label">none picked</span>
+              <button class="tog tog-step" type="button" id="ed-cam-next" aria-label="The next camera" title="The next camera">▶</button>
+              <span class="ed-break"></span>
+              <button class="tog" type="button" id="ed-cam-add" title="A new camera where the view is seen from, after the picked one">Add at view</button>
+              <button class="tog" type="button" id="ed-cam-set" title="Move the picked camera to where the view is seen from, looking where the view looks">Set from view</button>
+              <button class="tog" type="button" id="ed-cam-look" title="See the scene from the picked camera">Look through</button>
+              <button class="tog" type="button" id="ed-cam-delete" title="Take the picked camera out of the route">Delete</button>
+              <span class="ed-line"></span>
+              <label class="ed-opt" title="Turn the camera to the left or right">pan <input type="range" id="ed-cam-pan" data-angle min="-90" max="90" value="0" step="1"></label>
+              <label class="ed-opt" title="Turn the camera down or up">tilt <input type="range" id="ed-cam-tilt" data-angle min="-90" max="90" value="0" step="1"></label>
+              <label class="ed-opt" title="Roll the camera about the way it looks">roll <input type="range" id="ed-cam-roll" data-angle min="-90" max="90" value="0" step="1"></label>
+              <label class="ed-opt" title="Field of view: how wide the camera sees">field of view <input type="range" id="ed-cam-fov" data-angle min="15" max="120" value="50" step="1"></label>
+              <label class="ed-opt" title="What the picked camera sees, in the corner of the viewer"><input type="checkbox" id="ed-cam-inset" checked> show its view</label>
+            </div>
+          </div>
+          <div class="ed-row">
+            <span class="ed-label">3D asset</span>
+            <div class="ed-tools">
+              <button class="tog" type="button" id="ed-mesh" title="Turn the points into a surface of triangles: a mesh other 3D programs, game engines and printers take">Convert to mesh</button>
+              <label class="ed-opt">
+                <select id="ed-mesh-detail" aria-label="How fine the mesh is">
+                  <option value="0.5">coarse</option>
+                  <option value="0.75" selected>medium</option>
+                  <option value="1">fine</option>
+                </select>
+              </label>
+              <span class="ed-break"></span>
+              <button class="tog" type="button" data-mesh="glb" disabled title="The mesh with its colours and materials, for game engines and 3D programs">Save .glb</button>
+              <button class="tog" type="button" data-mesh="ply" disabled title="The mesh with its colours">Save .ply</button>
+              <button class="tog" type="button" data-mesh="stl" disabled title="The shape alone, for a 3D printer">Save .stl</button>
+              <button class="tog" type="button" id="ed-mesh-off" disabled title="Show the points again">Back to points</button>
+            </div>
+          </div>
+          <p class="ed-hint" id="ed-hint">Region, Clean up and Surface work on the selection, or on everything when nothing is selected.</p>
+          <p class="status" id="ed-status" role="status" aria-live="polite"></p>
+          <div class="ed-foot">
+            <button class="tog" type="button" id="ed-undo" disabled>Undo</button>
+            <button class="tog" type="button" id="ed-redo" disabled>Redo</button>
+            <button class="tog" type="button" id="ed-reset" disabled title="Discard every edit: back to the result as it arrived" aria-expanded="false" aria-controls="ed-reset-ask">Reset</button>
+            <span class="ed-ask" id="ed-reset-ask" role="group" aria-label="Discard every edit?" hidden>
+              <span>Discard every edit? Undo cannot bring them back.</span>
+              <button class="tog" type="button" id="ed-reset-no">Keep editing</button>
+              <button class="tog tog-danger" type="button" id="ed-reset-yes">Discard</button>
+            </span>
+            <span class="spacer"></span>
+            <button class="btn btn-small btn-primary" type="button" id="ed-save">Save as new .glb</button>
+          </div>
+        </div>
+        <div class="editor trimmer" id="trimmer" aria-label="Trim" hidden>
+          <p class="tr-source" id="tr-source"></p>
+          <div class="ed-row">
+            <span class="ed-label" id="tr-count-label">Triangles</span>
+            <div class="ed-tools">
+              <input type="range" class="tr-slide" id="tr-count" min="0" max="1000" value="500" aria-labelledby="tr-count-label" title="How many the trimmed version may have">
+              <input type="number" class="tr-num" id="tr-count-n" min="1" step="1" inputmode="numeric" aria-labelledby="tr-count-label" title="The exact number, to type">
+              <span class="ed-opt" id="tr-count-of"></span>
+            </div>
+          </div>
+          <div class="ed-row" id="tr-colour-row">
+            <span class="ed-label">Colours</span>
+            <div class="ed-tools">
+              <select id="tr-colours" aria-label="Where the trimmed mesh keeps its colours" title="On the vertices: the smallest file, and the colours as coarse as the mesh. In a picture: every face gets a patch of a texture painted from the mesh as it arrived, so the detail of the colours stays">
+                <option value="vertex">on the vertices</option>
+                <option value="1024">in a picture, 1024</option>
+                <option value="2048">in a picture, 2048</option>
+              </select>
+              <label class="ed-opt" title="The .glb with positions in 16 bits and normals in 8 (KHR_mesh_quantization): about a third smaller. three.js, Babylon.js, model-viewer and Blender read it; some older programs do not"><input type="checkbox" id="tr-tight"> fewer bits</label>
+            </div>
+          </div>
+          <div class="ed-row">
+            <label class="ed-label" for="tr-budget">Budget</label>
+            <div class="ed-tools">
+              <input type="number" class="tr-num" id="tr-budget" min="1" step="any" inputmode="decimal" placeholder="none" title="The largest the download may be">
+              <select id="tr-budget-unit" aria-label="Unit of the budget"><option value="1024">KB</option><option value="1048576" selected>MB</option></select>
+              <button class="tog" type="button" id="tr-fit" title="Choose the numbers that come to no more than the budget: as many triangles or points as it has room for">Fit to budget</button>
+              <span class="ed-opt tr-budget-msg" id="tr-budget-msg" aria-live="polite"></span>
+            </div>
+          </div>
+          <div class="tr-estimate" id="tr-estimate">
+            <div class="tr-est-head">
+              <span class="tr-est-label">Estimated download</span>
+              <b class="tr-est-size" id="tr-est-size">–</b>
+              <span class="tr-est-vs" id="tr-est-vs"></span>
+            </div>
+            <div class="tr-split" aria-hidden="true"><i class="tr-shape" id="tr-bar-shape"></i><i class="tr-pic" id="tr-bar-pic"></i></div>
+            <div class="tr-legend"><span><i class="tr-shape"></i>Shape <b id="tr-est-shape"></b></span><span id="tr-legend-pic"><i class="tr-pic"></i>Picture <b id="tr-est-pic"></b></span><span>Original <b id="tr-est-orig"></b></span></div>
+            <div class="tr-meter" id="tr-meter" hidden><i id="tr-meter-fill"></i></div>
+            <p class="tr-note" id="tr-est-note"></p>
+          </div>
+          <div class="ed-foot tr-foot">
+            <button class="btn btn-small btn-primary" type="button" id="tr-go">Trim</button>
+            <button class="tog" type="button" id="tr-stop" hidden>Stop</button>
+            <span class="status" id="tr-status" role="status" aria-live="polite"></span>
+          </div>
+          <div class="tr-result" id="tr-result" hidden>
+            <p class="tr-headline" id="tr-headline"></p>
+            <table class="tr-table" id="tr-table"></table>
+            <p class="tr-note" id="tr-notes"></p>
+            <div class="ed-tools">
+              <button class="btn btn-small btn-primary" type="button" data-trim="glb" title="The trimmed version with its colours, for browsers, phones and game engines">Save .glb</button>
+              <button class="tog" type="button" data-trim="obj" title="The shape and the colours on its vertices as plain text, for programs that do not read .glb">Save .obj</button>
+              <label class="ed-opt" id="tr-edges-opt" title="Draw the faces of the trimmed mesh as lines over it"><input type="checkbox" id="tr-edges"> show its faces</label>
+              <span class="spacer"></span>
+              <button class="tog" type="button" id="tr-discard" title="Throw the trimmed version away">Discard</button>
+            </div>
+          </div>
+        </div>
+        <dl class="meta" id="meta"></dl>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ───────────── settings ───────────── -->
+<dialog id="dlg-settings" aria-labelledby="settings-title">
+  <form id="settings-form" method="dialog" novalidate>
+    <div class="dlg-head">
+      <h2 id="settings-title">Settings</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Close">✕</button>
+    </div>
+    <p class="muted">Saved in this browser only.</p>
+
+    <label class="field-label" for="set-endpoint">API endpoint</label>
+    <input id="set-endpoint" name="endpoint" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="http://127.0.0.1:8888/v1/images/edits">
+    <p class="suggest">Local server: <button class="chip" type="button" id="btn-local" title="Use this address">http://127.0.0.1:8888/v1/images/edits</button></p>
+
+    <div class="grid2">
+      <div>
+        <label class="field-label" for="set-key">API key <span class="muted">(optional)</span></label>
+        <input id="set-key" name="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…">
+      </div>
+      <div>
+        <label class="field-label" for="set-model">Model <span class="muted">(optional)</span></label>
+        <input id="set-model" name="model" type="text" autocomplete="off" spellcheck="false" placeholder="model-name">
+      </div>
+    </div>
+
+    <div class="test-row">
+      <button class="btn btn-small" type="button" id="btn-test">Test connection</button>
+      <span class="status" id="test-result" role="status" aria-live="polite"></span>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <label class="field-label" for="set-pipeline">Resolution / pipeline</label>
+        <input id="set-pipeline" name="pipeline" type="text" list="pipelines" autocomplete="off" spellcheck="false" placeholder="default">
+        <datalist id="pipelines"></datalist>
+      </div>
+      <div>
+        <label class="field-label" for="set-format">File format</label>
+        <select id="set-format" name="format"><option value="glb">glb</option><option value="ply">ply</option><option value="obj">obj — meshes only</option></select>
+      </div>
+    </div>
+    <p class="muted" id="pipeline-hint">What the server's model calls its resolutions or pipelines. Empty means its own default.</p>
+
+    <label class="field-label" for="set-pictures">Several pictures dropped together</label>
+    <select id="set-pictures" name="pictures">
+      <option value="together">belong together: one request, one result of them all (if the model takes several)</option>
+      <option value="each">are separate: one request and one result each</option>
+    </select>
+
+    <details class="more">
+      <summary>Video to 3D: scene options</summary>
+      <p class="muted">For a model that makes a scene of a video or of pictures. Empty means the server's own default. More frames see more of the place and take longer.</p>
+      <div class="grid2">
+        <div>
+          <label class="field-label" for="set-fps">Frames per second</label>
+          <input id="set-fps" name="fps" type="number" min="0.01" max="60" step="any" placeholder="default">
+        </div>
+        <div>
+          <label class="field-label" for="set-frames">Most frames</label>
+          <input id="set-frames" name="maxFrames" type="number" min="1" max="256" step="1" placeholder="default">
+        </div>
+        <div>
+          <label class="field-label" for="set-confidence">Drop least confident, %</label>
+          <input id="set-confidence" name="confidence" type="number" min="0" max="100" step="1" placeholder="default">
+        </div>
+        <div>
+          <label class="field-label" for="set-points">Most points</label>
+          <input id="set-points" name="maxPoints" type="number" min="-1" step="1" placeholder="default">
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="set-cameras" name="cameras" checked> Cameras in the .glb: the motion route</label>
+    </details>
+
+    <details class="more">
+      <summary>Image to 3D: object options</summary>
+      <p class="muted">For a model that makes a 3D object of a picture. Empty means the server's own default.</p>
+      <div class="grid2">
+        <div>
+          <label class="field-label" for="set-seed">Seed <span class="muted">(-1: a new one each time)</span></label>
+          <input id="set-seed" name="seed" type="number" min="-1" step="1" placeholder="default">
+        </div>
+        <div>
+          <label class="field-label" for="set-steps">Steps</label>
+          <input id="set-steps" name="steps" type="number" min="1" max="200" step="1" placeholder="default">
+        </div>
+        <div>
+          <label class="field-label" for="set-guidance">Guidance</label>
+          <input id="set-guidance" name="guidance" type="number" min="0" max="30" step="any" placeholder="default">
+        </div>
+        <div>
+          <label class="field-label" for="set-background">Background of the picture</label>
+          <select id="set-background" name="background"><option value="">default</option><option value="auto">auto — remove it</option><option value="keep">keep</option></select>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="set-texture" name="texture" checked> Colours and texture on the object</label>
+    </details>
+
+    <div class="dlg-foot">
+      <button class="link-btn" type="button" id="btn-reset">Clear</button>
+      <span class="spacer"></span>
+      <button class="btn" type="button" data-close>Cancel</button>
+      <button class="btn btn-primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="chase.js?v=6"></script>
+<script src="script.js?v=17"></script>
+</body>
+</html>
